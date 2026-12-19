@@ -1,3 +1,5 @@
+import '../services/skip_list.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +10,10 @@ import '../core/models.dart';
 import '../services/device.dart';
 import '../services/settings.dart';
 import '../services/storage_scanner.dart';
+import '../services/screenshot_finder.dart';
+import 'contacts_page.dart';
 import 'duplicates_page.dart';
+import 'review_page.dart';
 import 'result_page.dart';
 import 'settings_page.dart';
 import 'unused_apps_page.dart';
@@ -53,8 +58,14 @@ class _HomePageState extends State<HomePage> {
           'and nothing is deleted unless you choose it.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continue'),
+          ),
         ],
       ),
     );
@@ -66,7 +77,11 @@ class _HomePageState extends State<HomePage> {
     if (!await _ensureFileAccess()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File access is needed to scan. Only this app’s own cache was checked.')),
+          const SnackBar(
+            content: Text(
+              'File access is needed to scan. Only this app’s own cache was checked.',
+            ),
+          ),
         );
       }
     }
@@ -74,10 +89,14 @@ class _HomePageState extends State<HomePage> {
       _scanning = true;
       _progress = 'Starting…';
     });
-    final scanner = StorageScanner(largeThresholdBytes: widget.settings.largeFileMb * 1024 * 1024);
-    final res = await scanner.scan(onProgress: (m) {
-      if (mounted) setState(() => _progress = m);
-    });
+    final scanner = StorageScanner(
+      largeThresholdBytes: widget.settings.largeFileMb * 1024 * 1024,
+    );
+    final res = await scanner.scan(
+      onProgress: (m) {
+        if (mounted) setState(() => _progress = m);
+      },
+    );
     if (!mounted) return;
     setState(() {
       _result = res;
@@ -86,10 +105,22 @@ class _HomePageState extends State<HomePage> {
     _refreshInfo();
   }
 
-  Future<void> _open(String title, List<CleanItem> items, String empty, bool junk) async {
+  Future<void> _open(
+    String title,
+    List<CleanItem> items,
+    String empty,
+    bool junk,
+  ) async {
     final remaining = await Navigator.push<List<CleanItem>>(
       context,
-      MaterialPageRoute(builder: (_) => ResultPage(title: title, items: items, emptyText: empty)),
+      MaterialPageRoute(
+        builder: (_) => ResultPage(
+          title: title,
+          items: items,
+          emptyText: empty,
+          offerCompress: !junk,
+        ),
+      ),
     );
     if (remaining == null || !mounted) return;
     setState(() {
@@ -111,6 +142,34 @@ class _HomePageState extends State<HomePage> {
     _refreshInfo();
   }
 
+  bool _loadingShots = false;
+
+  Future<void> _openScreenshots() async {
+    setState(() => _loadingShots = true);
+    try {
+      final items = await ScreenshotFinder().scan();
+      if (!mounted) return;
+      setState(() => _loadingShots = false);
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReviewPage(
+            title: 'Screenshots',
+            items: SkipList.instance.hide(items),
+            rememberKept: true,
+          ),
+        ),
+      );
+      _refreshInfo();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingShots = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo access was not granted.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -125,7 +184,9 @@ class _HomePageState extends State<HomePage> {
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => SettingsPage(settings: widget.settings)),
+              MaterialPageRoute(
+                builder: (_) => SettingsPage(settings: widget.settings),
+              ),
             ),
           ),
         ],
@@ -138,29 +199,68 @@ class _HomePageState extends State<HomePage> {
           FilledButton.icon(
             onPressed: _scanning ? null : _scan,
             icon: _scanning
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.search),
-            label: Text(_scanning ? _progress : 'Scan for junk and large files'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            label: Text(
+              _scanning ? _progress : 'Scan for junk and large files',
+            ),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
           ),
           const SizedBox(height: 16),
           _Tile(
             icon: Icons.cleaning_services_outlined,
             title: 'Junk files',
-            detail: r == null ? 'Run a scan' : '${formatBytes(r.junkBytes)} · ${r.junk.length} files',
-            onTap: r == null ? null : () => _open('Junk files', r.junk, 'No junk found', true),
+            detail: r == null
+                ? 'Run a scan'
+                : '${formatBytes(r.junkBytes)} · ${r.junk.length} files',
+            onTap: r == null
+                ? null
+                : () => _open('Junk files', r.junk, 'No junk found', true),
           ),
           _Tile(
             icon: Icons.video_file_outlined,
             title: 'Large files',
-            detail: r == null ? 'Run a scan' : '${formatBytes(r.largeBytes)} · ${r.large.length} files',
-            onTap: r == null ? null : () => _open('Large files', r.large, 'No large files found', false),
+            detail: r == null
+                ? 'Run a scan'
+                : '${formatBytes(r.largeBytes)} · ${r.large.length} files',
+            onTap: r == null
+                ? null
+                : () => _open(
+                    'Large files',
+                    r.large,
+                    'No large files found',
+                    false,
+                  ),
           ),
           _Tile(
             icon: Icons.photo_library_outlined,
             title: 'Duplicate photos',
-            detail: _dupes == null ? 'Tap to scan your photos' : '${formatBytes(dupeBytes ?? 0)} to free · ${_dupes!.length} groups',
+            detail: _dupes == null
+                ? 'Tap to scan your photos'
+                : '${formatBytes(dupeBytes ?? 0)} to free · ${_dupes!.length} groups',
             onTap: _openDupes,
+          ),
+          _Tile(
+            icon: Icons.screenshot_outlined,
+            title: 'Screenshots',
+            detail: _loadingShots
+                ? 'Loading…'
+                : 'Swipe to keep or delete, oldest first',
+            onTap: _loadingShots ? null : _openScreenshots,
+          ),
+          _Tile(
+            icon: Icons.contacts_outlined,
+            title: 'Duplicate contacts',
+            detail: 'Find and merge repeated contacts',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ContactsPage()),
+            ),
           ),
           if (Device.supportsUnusedApps)
             _Tile(
@@ -170,7 +270,10 @@ class _HomePageState extends State<HomePage> {
               onTap: () async {
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => UnusedAppsPage(days: widget.settings.unusedDays)),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        UnusedAppsPage(days: widget.settings.unusedDays),
+                  ),
                 );
                 _refreshInfo();
               },
@@ -201,13 +304,21 @@ class _StorageCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${(info.usedFraction * 100).round()}% full', style: theme.textTheme.headlineMedium),
+            Text(
+              '${(info.usedFraction * 100).round()}% full',
+              style: theme.textTheme.headlineMedium,
+            ),
             const SizedBox(height: 4),
-            Text('${formatBytes(info.used)} used of ${formatBytes(info.total)} · ${formatBytes(info.free)} free'),
+            Text(
+              '${formatBytes(info.used)} used of ${formatBytes(info.total)} · ${formatBytes(info.free)} free',
+            ),
             const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(value: info.usedFraction, minHeight: 10),
+              child: LinearProgressIndicator(
+                value: info.usedFraction,
+                minHeight: 10,
+              ),
             ),
           ],
         ),
@@ -217,7 +328,12 @@ class _StorageCard extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.title, required this.detail, required this.onTap});
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+  });
   final IconData icon;
   final String title;
   final String detail;

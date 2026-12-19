@@ -9,6 +9,9 @@ Cross-platform (Flutter) phone cleaner. On-device only, no ads, no accounts.
 | Duplicate photos (perceptual hash) | yes | yes |
 | Unused apps + uninstall | yes (needs Usage access) | not possible on iOS |
 | Weekly scan reminder | yes | yes |
+| Compress videos (keeps original until you delete it) | yes | yes |
+| Swipe review: duplicates and screenshots | yes | yes |
+| Duplicate contacts (merge numbers/emails into one) | yes | yes |
 
 Safety rules: nothing is deleted without selecting it and confirming. Photo deletes also show the system prompt.
 The suggested "keep" photo in each duplicate group is the highest resolution, then oldest.

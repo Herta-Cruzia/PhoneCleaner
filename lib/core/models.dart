@@ -7,6 +7,7 @@ class CleanItem {
     required this.size,
     this.path,
     this.assetId,
+    this.date,
   });
 
   /// Unique key (file path or photo asset id).
@@ -20,6 +21,9 @@ class CleanItem {
 
   /// Set for photo-library assets (deleted via the system, which asks the user).
   final String? assetId;
+
+  /// When the photo or video was taken, if known.
+  final DateTime? date;
 }
 
 class StorageScanResult {

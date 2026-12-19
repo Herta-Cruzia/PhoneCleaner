@@ -23,7 +23,10 @@ class Device {
     try {
       final m = await _ch.invokeMapMethod<String, dynamic>('storageInfo');
       if (m == null) return null;
-      return StorageInfo((m['total'] as num).toInt(), (m['free'] as num).toInt());
+      return StorageInfo(
+        (m['total'] as num).toInt(),
+        (m['free'] as num).toInt(),
+      );
     } on PlatformException {
       return null;
     }
@@ -34,10 +37,12 @@ class Device {
     return await _ch.invokeMethod<bool>('hasUsageAccess') ?? false;
   }
 
-  static Future<void> openUsageSettings() => _ch.invokeMethod('openUsageSettings');
+  static Future<void> openUsageSettings() =>
+      _ch.invokeMethod('openUsageSettings');
 
   static Future<List<UnusedApp>> listApps({int days = 90}) async {
-    final raw = await _ch.invokeListMethod<Map>('listApps', {'days': days}) ?? [];
+    final raw =
+        await _ch.invokeListMethod<Map>('listApps', {'days': days}) ?? [];
     DateTime? ts(Object? v) {
       final ms = (v as num?)?.toInt() ?? 0;
       return ms <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(ms);

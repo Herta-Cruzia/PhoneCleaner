@@ -7,7 +7,12 @@ import '../core/models.dart';
 
 /// 64-bit difference hash of a small grayscale version of the image.
 int dHash(img.Image source) {
-  final small = img.copyResize(source, width: 9, height: 8, interpolation: img.Interpolation.average);
+  final small = img.copyResize(
+    source,
+    width: 9,
+    height: 8,
+    interpolation: img.Interpolation.average,
+  );
   final gray = img.grayscale(small);
   var hash = 0;
   for (var y = 0; y < 8; y++) {
@@ -38,7 +43,11 @@ class HashedPhoto {
 }
 
 /// Groups indices whose hashes are within [maxDistance] bits. Pure, testable.
-List<List<int>> groupByHash(List<HashedPhoto> photos, {int maxDistance = 3, int window = 0}) {
+List<List<int>> groupByHash(
+  List<HashedPhoto> photos, {
+  int maxDistance = 3,
+  int window = 0,
+}) {
   final parent = List<int>.generate(photos.length, (i) => i);
   int find(int i) {
     while (parent[i] != i) {
@@ -49,7 +58,9 @@ List<List<int>> groupByHash(List<HashedPhoto> photos, {int maxDistance = 3, int 
   }
 
   for (var i = 0; i < photos.length; i++) {
-    final end = window > 0 ? (i + 1 + window).clamp(0, photos.length) : photos.length;
+    final end = window > 0
+        ? (i + 1 + window).clamp(0, photos.length)
+        : photos.length;
     for (var j = i + 1; j < end; j++) {
       if (hamming(photos[i].hash, photos[j].hash) <= maxDistance) {
         parent[find(j)] = find(i);
@@ -66,7 +77,10 @@ List<List<int>> groupByHash(List<HashedPhoto> photos, {int maxDistance = 3, int 
 List<List<int>> _groupInIsolate(Map<String, dynamic> args) {
   final hashes = args['hashes'] as List<int>;
   final pixels = args['pixels'] as List<int>;
-  final photos = [for (var i = 0; i < hashes.length; i++) HashedPhoto(i, hashes[i], pixels[i])];
+  final photos = [
+    for (var i = 0; i < hashes.length; i++)
+      HashedPhoto(i, hashes[i], pixels[i]),
+  ];
   return groupByHash(photos, window: hashes.length > 20000 ? 300 : 0);
 }
 
@@ -81,13 +95,18 @@ class DuplicateFinder {
 
   /// Scans photos. Returns groups of look-alike photos; the first item in each
   /// group is the suggested one to keep (highest resolution, then oldest).
-  Future<List<DuplicateGroup>> scan({void Function(int done, int total)? onProgress}) async {
+  Future<List<DuplicateGroup>> scan({
+    void Function(int done, int total)? onProgress,
+  }) async {
     _cancelled = false;
     final perm = await PhotoManager.requestPermissionExtend();
     if (!perm.hasAccess) {
       throw const DuplicateScanException('Photo access was not granted.');
     }
-    final albums = await PhotoManager.getAssetPathList(type: RequestType.image, onlyAll: true);
+    final albums = await PhotoManager.getAssetPathList(
+      type: RequestType.image,
+      onlyAll: true,
+    );
     if (albums.isEmpty) return [];
     final all = albums.first;
     final total = await all.assetCountAsync;
@@ -102,7 +121,9 @@ class DuplicateFinder {
       for (var i = 0; i < batch.length && !_cancelled; i += 8) {
         final slice = batch.skip(i).take(8).toList();
         final thumbs = await Future.wait(
-          slice.map((a) => a.thumbnailDataWithSize(const ThumbnailSize(32, 32))),
+          slice.map(
+            (a) => a.thumbnailDataWithSize(const ThumbnailSize(32, 32)),
+          ),
         );
         for (var k = 0; k < slice.length; k++) {
           final bytes = thumbs[k];
@@ -119,26 +140,33 @@ class DuplicateFinder {
     if (_cancelled) return [];
 
     final pixels = [for (final a in assets) a.width * a.height];
-    final idxGroups = await compute(_groupInIsolate, {'hashes': hashes, 'pixels': pixels});
+    final idxGroups = await compute(_groupInIsolate, {
+      'hashes': hashes,
+      'pixels': pixels,
+    });
 
     final groups = <DuplicateGroup>[];
     for (final g in idxGroups) {
       final members = [for (final i in g) assets[i]];
       members.sort((a, b) {
         final byPixels = (b.width * b.height).compareTo(a.width * a.height);
-        return byPixels != 0 ? byPixels : a.createDateTime.compareTo(b.createDateTime);
+        return byPixels != 0
+            ? byPixels
+            : a.createDateTime.compareTo(b.createDateTime);
       });
       final items = <CleanItem>[];
       for (final a in members) {
         final file = await a.originFile;
         final size = file == null ? 0 : await file.length();
-        items.add(CleanItem(
-          id: a.id,
-          title: a.title ?? 'Photo',
-          subtitle: '${a.width}×${a.height} · ${formatAge(a.createDateTime)}',
-          size: size,
-          assetId: a.id,
-        ));
+        items.add(
+          CleanItem(
+            id: a.id,
+            title: a.title ?? 'Photo',
+            subtitle: '${a.width}×${a.height} · ${formatAge(a.createDateTime)}',
+            size: size,
+            assetId: a.id,
+          ),
+        );
       }
       groups.add(DuplicateGroup(items));
     }

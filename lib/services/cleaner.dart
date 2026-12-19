@@ -28,7 +28,9 @@ class Cleaner {
     final assetItems = items.where((i) => i.assetId != null).toList();
     if (assetItems.isNotEmpty) {
       // The OS shows its own confirmation here, and may move items to "recently deleted".
-      final ok = await PhotoManager.editor.deleteWithIds([for (final i in assetItems) i.assetId!]);
+      final ok = await PhotoManager.editor.deleteWithIds([
+        for (final i in assetItems) i.assetId!,
+      ]);
       final okSet = ok.toSet();
       for (final i in assetItems) {
         if (okSet.contains(i.assetId)) {
@@ -52,6 +54,11 @@ class Cleaner {
         failed++;
       }
     }
-    return CleanResult(freedBytes: freed, deleted: deleted, failed: failed, deletedIds: ids);
+    return CleanResult(
+      freedBytes: freed,
+      deleted: deleted,
+      failed: failed,
+      deletedIds: ids,
+    );
   }
 }

@@ -36,10 +36,22 @@ void main() {
   test('junk rules', () {
     expect(JunkRules.isJunk('/storage/emulated/0/Download/a.tmp'), isTrue);
     expect(JunkRules.isJunk('/storage/emulated/0/Download/setup.apk'), isTrue);
-    expect(JunkRules.isJunk('/storage/emulated/0/DCIM/.thumbnails/1.jpg'), isTrue);
-    expect(JunkRules.isJunk('/storage/emulated/0/DCIM/Camera/IMG_1.jpg'), isFalse);
-    expect(JunkRules.isJunk('/storage/emulated/0/Documents/report.pdf'), isFalse);
-    expect(JunkRules.isJunk('/storage/emulated/0/Pictures/cache-art.jpg'), isFalse);
+    expect(
+      JunkRules.isJunk('/storage/emulated/0/DCIM/.thumbnails/1.jpg'),
+      isTrue,
+    );
+    expect(
+      JunkRules.isJunk('/storage/emulated/0/DCIM/Camera/IMG_1.jpg'),
+      isFalse,
+    );
+    expect(
+      JunkRules.isJunk('/storage/emulated/0/Documents/report.pdf'),
+      isFalse,
+    );
+    expect(
+      JunkRules.isJunk('/storage/emulated/0/Pictures/cache-art.jpg'),
+      isFalse,
+    );
   });
 
   test('dHash groups identical and near-identical, separates different', () {
@@ -59,22 +71,36 @@ void main() {
   });
 
   test('duplicate group reclaimable skips keeper', () {
-    CleanItem item(String id, int size) => CleanItem(id: id, title: id, subtitle: '', size: size, assetId: id);
+    CleanItem item(String id, int size) =>
+        CleanItem(id: id, title: id, subtitle: '', size: size, assetId: id);
     final g = DuplicateGroup([item('a', 100), item('b', 40), item('c', 60)]);
     expect(g.reclaimable, 100);
   });
 
-  test('filterUnused uses last use, falls back to install date, sorts by size', () {
-    final now = DateTime(2026, 12, 18);
-    UnusedApp app(String n, DateTime? used, DateTime? inst, int size) =>
-        UnusedApp(package: n, label: n, lastUsed: used, installed: inst, size: size);
-    final out = filterUnused([
-      app('recent', DateTime(2026, 12, 1), DateTime(2020), 900),
-      app('old-small', DateTime(2026, 1, 1), DateTime(2020), 10),
-      app('old-big', DateTime(2025, 1, 1), DateTime(2020), 500),
-      app('never-new', null, DateTime(2026, 12, 10), 700),
-      app('never-old', null, DateTime(2025, 5, 1), 20),
-    ], 90, now: now);
-    expect(out.map((a) => a.package), ['old-big', 'never-old', 'old-small']);
-  });
+  test(
+    'filterUnused uses last use, falls back to install date, sorts by size',
+    () {
+      final now = DateTime(2026, 12, 18);
+      UnusedApp app(String n, DateTime? used, DateTime? inst, int size) =>
+          UnusedApp(
+            package: n,
+            label: n,
+            lastUsed: used,
+            installed: inst,
+            size: size,
+          );
+      final out = filterUnused(
+        [
+          app('recent', DateTime(2026, 12, 1), DateTime(2020), 900),
+          app('old-small', DateTime(2026, 1, 1), DateTime(2020), 10),
+          app('old-big', DateTime(2025, 1, 1), DateTime(2020), 500),
+          app('never-new', null, DateTime(2026, 12, 10), 700),
+          app('never-old', null, DateTime(2025, 5, 1), 20),
+        ],
+        90,
+        now: now,
+      );
+      expect(out.map((a) => a.package), ['old-big', 'never-old', 'old-small']);
+    },
+  );
 }

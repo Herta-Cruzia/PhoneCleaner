@@ -25,9 +25,16 @@ class Reminder {
   /// Returns false when the user denied notification permission.
   static Future<bool> enable() async {
     await _init();
-    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-    final granted = (await android?.requestNotificationsPermission()) ??
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    final granted =
+        (await android?.requestNotificationsPermission()) ??
         (await ios?.requestPermissions(alert: true)) ??
         true;
     if (!granted) return false;

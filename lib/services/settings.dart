@@ -7,9 +7,11 @@ class Settings extends ChangeNotifier {
 
   final SharedPreferences _prefs;
 
-  static Future<Settings> load() async => Settings._(await SharedPreferences.getInstance());
+  static Future<Settings> load() async =>
+      Settings._(await SharedPreferences.getInstance());
 
-  ThemeMode get themeMode => ThemeMode.values[(_prefs.getInt('theme') ?? 0).clamp(0, 2)];
+  ThemeMode get themeMode =>
+      ThemeMode.values[(_prefs.getInt('theme') ?? 0).clamp(0, 2)];
   bool get weeklyReminder => _prefs.getBool('reminder') ?? false;
   int get largeFileMb => _prefs.getInt('largeMb') ?? 100;
   int get unusedDays => _prefs.getInt('unusedDays') ?? 90;

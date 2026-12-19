@@ -1,10 +1,26 @@
 /// Pure rules for deciding what counts as junk. Kept free of IO so it is easy to test.
 class JunkRules {
   static const junkExtensions = {
-    '.tmp', '.temp', '.log', '.bak', '.old', '.thumb', '.thumbdata', '.crdownload', '.part', '.dmp',
+    '.tmp',
+    '.temp',
+    '.log',
+    '.bak',
+    '.old',
+    '.thumb',
+    '.thumbdata',
+    '.crdownload',
+    '.part',
+    '.dmp',
   };
 
-  static const junkDirNames = {'.thumbnails', '.cache', 'cache', 'temp', 'tmp', 'lost.dir'};
+  static const junkDirNames = {
+    '.thumbnails',
+    '.cache',
+    'cache',
+    'temp',
+    'tmp',
+    'lost.dir',
+  };
 
   /// Folders we never look inside: other apps' private data is off limits and mostly unreadable.
   static const skippedTopLevel = {'Android'};

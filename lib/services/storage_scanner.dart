@@ -16,7 +16,10 @@ typedef ScanProgress = void Function(String message);
 /// iOS: apps cannot see other files, so junk = this app's own cache and
 /// large files = big videos in the photo library.
 class StorageScanner {
-  StorageScanner({this.largeThresholdBytes = 100 * 1024 * 1024, this.maxLarge = 200});
+  StorageScanner({
+    this.largeThresholdBytes = 100 * 1024 * 1024,
+    this.maxLarge = 200,
+  });
 
   final int largeThresholdBytes;
   final int maxLarge;
@@ -42,10 +45,7 @@ class StorageScanner {
 
     large.sort((a, b) => b.size.compareTo(a.size));
     junk.sort((a, b) => b.size.compareTo(a.size));
-    return StorageScanResult(
-      junk: junk,
-      large: large.take(maxLarge).toList(),
-    );
+    return StorageScanResult(junk: junk, large: large.take(maxLarge).toList());
   }
 
   Future<void> _scanOwnCaches(List<CleanItem> junk) async {
@@ -63,13 +63,15 @@ class StorageScanner {
           if (e is! File) continue;
           final size = await _safeLength(e);
           if (size == 0) continue;
-          junk.add(CleanItem(
-            id: e.path,
-            title: e.path.split('/').last,
-            subtitle: 'Tidy Phone cache',
-            size: size,
-            path: e.path,
-          ));
+          junk.add(
+            CleanItem(
+              id: e.path,
+              title: e.path.split('/').last,
+              subtitle: 'Tidy Phone cache',
+              size: size,
+              path: e.path,
+            ),
+          );
         }
       } catch (_) {}
     }
@@ -86,7 +88,9 @@ class StorageScanner {
     final queue = <Directory>[root];
     while (queue.isNotEmpty && !_cancelled) {
       final dir = queue.removeLast();
-      final rel = dir.path.length > rootPath.length ? dir.path.substring(rootPath.length + 1) : '';
+      final rel = dir.path.length > rootPath.length
+          ? dir.path.substring(rootPath.length + 1)
+          : '';
       final top = rel.split('/').first;
       if (JunkRules.skippedTopLevel.contains(top)) continue;
       try {
@@ -124,27 +128,39 @@ class StorageScanner {
     }
   }
 
-  Future<void> _scanLargeVideos(List<CleanItem> large, ScanProgress? onProgress) async {
+  Future<void> _scanLargeVideos(
+    List<CleanItem> large,
+    ScanProgress? onProgress,
+  ) async {
     final perm = await PhotoManager.requestPermissionExtend();
     if (!perm.hasAccess) return;
-    final albums = await PhotoManager.getAssetPathList(type: RequestType.video, onlyAll: true);
+    final albums = await PhotoManager.getAssetPathList(
+      type: RequestType.video,
+      onlyAll: true,
+    );
     if (albums.isEmpty) return;
     var page = 0;
     while (!_cancelled) {
-      final assets = await albums.first.getAssetListPaged(page: page, size: 100);
+      final assets = await albums.first.getAssetListPaged(
+        page: page,
+        size: 100,
+      );
       if (assets.isEmpty) break;
       for (final a in assets) {
         final f = await a.originFile;
         if (f == null) continue;
         final size = await _safeLength(f);
         if (size >= largeThresholdBytes) {
-          large.add(CleanItem(
-            id: a.id,
-            title: a.title ?? 'Video',
-            subtitle: '${formatAge(a.createDateTime)} · ${a.videoDuration.inSeconds}s video',
-            size: size,
-            assetId: a.id,
-          ));
+          large.add(
+            CleanItem(
+              id: a.id,
+              title: a.title ?? 'Video',
+              subtitle:
+                  '${formatAge(a.createDateTime)} · ${a.videoDuration.inSeconds}s video',
+              size: size,
+              assetId: a.id,
+            ),
+          );
         }
       }
       onProgress?.call('Checked ${(page + 1) * 100} videos…');

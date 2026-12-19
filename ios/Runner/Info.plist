@@ -66,6 +66,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>Tidy Phone looks through your contacts on this device to find and merge duplicates. Nothing is uploaded.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tidy Phone saves the compressed copy of a video to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tidy Phone looks at your photos on this device to find duplicates and large videos. Nothing is uploaded.</string>
 </dict>

@@ -13,7 +13,8 @@ class UnusedAppsPage extends StatefulWidget {
   State<UnusedAppsPage> createState() => _UnusedAppsPageState();
 }
 
-class _UnusedAppsPageState extends State<UnusedAppsPage> with WidgetsBindingObserver {
+class _UnusedAppsPageState extends State<UnusedAppsPage>
+    with WidgetsBindingObserver {
   bool? _access;
   List<UnusedApp>? _apps;
   String? _error;
@@ -64,16 +65,23 @@ class _UnusedAppsPageState extends State<UnusedAppsPage> with WidgetsBindingObse
       body = MessageView(
         icon: Icons.lock_outline,
         title: 'Allow usage access',
-        body: 'To see when apps were last opened, turn on usage access for Tidy Phone. '
+        body:
+            'To see when apps were last opened, turn on usage access for Tidy Phone. '
             'This stays on your device.',
-        action: FilledButton(onPressed: Device.openUsageSettings, child: const Text('Open settings')),
+        action: FilledButton(
+          onPressed: Device.openUsageSettings,
+          child: const Text('Open settings'),
+        ),
       );
     } else if (_error != null) {
       body = MessageView(icon: Icons.error_outline, title: _error!);
     } else if (_apps == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_apps!.isEmpty) {
-      body = MessageView(icon: Icons.check_circle_outline, title: 'No apps unused for ${widget.days}+ days');
+      body = MessageView(
+        icon: Icons.check_circle_outline,
+        title: 'No apps unused for ${widget.days}+ days',
+      );
     } else {
       body = ListView.separated(
         itemCount: _apps!.length,
@@ -99,6 +107,9 @@ class _UnusedAppsPageState extends State<UnusedAppsPage> with WidgetsBindingObse
         },
       );
     }
-    return Scaffold(appBar: AppBar(title: const Text('Unused apps')), body: body);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Unused apps')),
+      body: body,
+    );
   }
 }
