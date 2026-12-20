@@ -6,10 +6,13 @@ import '../services/cleaner.dart';
 import '../services/skip_list.dart';
 import '../services/video_tools.dart';
 import 'compress_page.dart';
-import 'video_viewer.dart';
+import 'item_viewer.dart';
 import 'widgets.dart';
 
-/// Lists files or media; the user picks what to delete. Pops with the remaining items.
+/// Lists files or media. For each one you can mark it Essential (never touched
+/// by scans), Safe (fine as is), Select it, or Delete it. Selections and
+/// decisions are saved, so you can carry on in another session.
+/// Pops with the remaining items.
 class ResultPage extends StatefulWidget {
   const ResultPage({
     super.key,
@@ -22,7 +25,7 @@ class ResultPage extends StatefulWidget {
   final List<CleanItem> items;
   final String emptyText;
 
-  /// Show a compress button on video items.
+  /// Show video tools (compress) on video items.
   final bool offerCompress;
 
   @override
@@ -31,31 +34,81 @@ class ResultPage extends StatefulWidget {
 
 class _ResultPageState extends State<ResultPage> {
   late final List<CleanItem> _items = SkipList.instance.hide(widget.items);
-  final Set<String> _selected = {};
+  late final Set<String> _selected = {
+    for (final i in _items)
+      if (SkipList.instance.statusOf(i.id) == Mark.selected) i.id,
+  };
   bool _busy = false;
 
   int get _selectedBytes => _items
       .where((i) => _selected.contains(i.id))
       .fold(0, (a, b) => a + b.size);
 
-  Future<void> _delete() async {
+  bool _isVideo(CleanItem it) =>
+      widget.offerCompress &&
+      (it.assetId != null ||
+          (it.path != null && isCompressibleVideoPath(it.path!)));
+
+  void _toggle(CleanItem it, bool on) {
+    setState(() => on ? _selected.add(it.id) : _selected.remove(it.id));
+    if (on) {
+      SkipList.instance.set([it], Mark.selected);
+    } else {
+      SkipList.instance.unmark([it.id]);
+    }
+  }
+
+  Future<void> _mark(List<CleanItem> chosen, Mark mark) async {
+    await SkipList.instance.set(chosen, mark);
+    if (!mounted) return;
+    final ids = chosen.map((e) => e.id).toSet();
+    setState(() {
+      _items.removeWhere((i) => ids.contains(i.id));
+      _selected.removeAll(ids);
+    });
+  }
+
+  Future<void> _markSelected(Mark mark) async {
     final chosen = _items.where((i) => _selected.contains(i.id)).toList();
+    await _mark(chosen, mark);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          mark == Mark.essential
+              ? '${chosen.length} marked essential. Scans will never show them. Undo in Settings.'
+              : '${chosen.length} marked safe. Hidden from this list. Undo in Settings.',
+        ),
+      ),
+    );
+  }
+
+  Future<CleanResult?> _deleteItems(List<CleanItem> chosen) async {
     final hasAssets = chosen.any((i) => i.assetId != null);
     final ok = await confirmDelete(
       context,
       count: chosen.length,
-      bytes: _selectedBytes,
+      bytes: chosen.fold(0, (a, b) => a + b.size),
       note: hasAssets ? kPhotoDeleteNote : null,
     );
-    if (!ok || !mounted) return;
+    if (!ok || !mounted) return null;
     setState(() => _busy = true);
     final res = await Cleaner.delete(chosen);
-    if (!mounted) return;
+    if (!mounted) return null;
+    await SkipList.instance.unmark(res.deletedIds);
+    if (!mounted) return null;
     setState(() {
       _busy = false;
       _items.removeWhere((i) => res.deletedIds.contains(i.id));
       _selected.removeAll(res.deletedIds);
     });
+    return res;
+  }
+
+  Future<void> _delete() async {
+    final chosen = _items.where((i) => _selected.contains(i.id)).toList();
+    final res = await _deleteItems(chosen);
+    if (res == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -67,44 +120,34 @@ class _ResultPageState extends State<ResultPage> {
     );
   }
 
-  Future<void> _skip() async {
-    final chosen = _items.where((i) => _selected.contains(i.id)).toList();
-    await SkipList.instance.add(chosen);
-    if (!mounted) return;
-    setState(() {
-      _items.removeWhere((i) => _selected.contains(i.id));
-      _selected.clear();
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${chosen.length} kept. They will not show up again. Undo any time in Settings, Skip list.',
-        ),
-      ),
-    );
+  Future<bool> _onViewerAction(CleanItem it, ViewerAction a) async {
+    switch (a) {
+      case ViewerAction.essential:
+        await _mark([it], Mark.essential);
+        return true;
+      case ViewerAction.safe:
+        await _mark([it], Mark.safe);
+        return true;
+      case ViewerAction.select:
+        _toggle(it, !_selected.contains(it.id));
+        return true;
+      case ViewerAction.delete:
+        final res = await _deleteItems([it]);
+        return res != null && res.deletedIds.contains(it.id);
+    }
   }
 
-  bool _isVideo(CleanItem it) =>
-      widget.offerCompress &&
-      (it.assetId != null ||
-          (it.path != null && isCompressibleVideoPath(it.path!)));
-
-  Future<void> _preview(CleanItem it) async {
-    final file = await VideoTools.fileFor(assetId: it.assetId, path: it.path);
-    if (!mounted) return;
-    if (file == null || !await file.exists()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this video.')),
-      );
-      return;
-    }
-    if (!mounted) return;
-    await Navigator.push(
+  void _openViewer(int index) {
+    Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            VideoViewerPage(file: file, title: it.title, sizeBytes: it.size),
+        builder: (_) => ItemViewerPage(
+          items: List.of(_items),
+          initialIndex: index,
+          isVideo: _isVideo,
+          onAction: _onViewerAction,
+          isSelected: _selected.contains,
+        ),
       ),
     );
   }
@@ -136,13 +179,21 @@ class _ResultPageState extends State<ResultPage> {
           actions: [
             if (_items.isNotEmpty)
               TextButton(
-                onPressed: () => setState(() {
+                onPressed: () {
+                  setState(() {
+                    if (allSelected) {
+                      _selected.clear();
+                    } else {
+                      _selected.addAll(_items.map((e) => e.id));
+                    }
+                  });
+                  final on = _items.where((i) => _selected.contains(i.id));
                   if (allSelected) {
-                    _selected.clear();
+                    SkipList.instance.unmark(_items.map((e) => e.id));
                   } else {
-                    _selected.addAll(_items.map((e) => e.id));
+                    SkipList.instance.set(on, Mark.selected);
                   }
-                }),
+                },
                 child: Text(allSelected ? 'Select none' : 'Select all'),
               ),
           ],
@@ -156,34 +207,10 @@ class _ResultPageState extends State<ResultPage> {
                 itemCount: _items.length,
                 itemBuilder: (context, i) {
                   final it = _items[i];
-                  return CheckboxListTile(
-                    value: _selected.contains(it.id),
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(
-                            () => v == true
-                                ? _selected.add(it.id)
-                                : _selected.remove(it.id),
-                          ),
-                    secondary: _isVideo(it)
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Watch',
-                                icon: const Icon(Icons.play_circle_outline),
-                                onPressed: _busy ? null : () => _preview(it),
-                              ),
-                              IconButton(
-                                tooltip: 'Compress instead of deleting',
-                                icon: const Icon(Icons.compress),
-                                onPressed: _busy ? null : () => _compress(it),
-                              ),
-                            ],
-                          )
-                        : (it.assetId != null
-                              ? AssetThumb(assetId: it.assetId!, size: 48)
-                              : const Icon(Icons.insert_drive_file_outlined)),
+                  final video = _isVideo(it);
+                  return ListTile(
+                    onTap: _busy ? null : () => _openViewer(i),
+                    leading: ItemThumb(item: it, isVideo: video),
                     title: Text(
                       it.title,
                       maxLines: 1,
@@ -194,6 +221,41 @@ class _ResultPageState extends State<ResultPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Checkbox(
+                          value: _selected.contains(it.id),
+                          onChanged: _busy
+                              ? null
+                              : (v) => _toggle(it, v == true),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'More',
+                          enabled: !_busy,
+                          onSelected: (v) {
+                            if (v == 'essential') _mark([it], Mark.essential);
+                            if (v == 'safe') _mark([it], Mark.safe);
+                            if (v == 'compress') _compress(it);
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'essential',
+                              child: Text('Essential, never touch'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'safe',
+                              child: Text('Safe, no change'),
+                            ),
+                            if (video)
+                              const PopupMenuItem(
+                                value: 'compress',
+                                child: Text('Compress instead of deleting'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -203,12 +265,23 @@ class _ResultPageState extends State<ResultPage> {
                 minimum: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : _skip,
-                      icon: const Icon(Icons.visibility_off_outlined),
-                      label: const Text('Skip'),
+                    PopupMenuButton<Mark>(
+                      tooltip: 'Mark selected as',
+                      enabled: !_busy,
+                      onSelected: _markSelected,
+                      icon: const Icon(Icons.label_outline),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: Mark.essential,
+                          child: Text('Essential, never touch'),
+                        ),
+                        PopupMenuItem(
+                          value: Mark.safe,
+                          child: Text('Safe, no change'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _busy ? null : _delete,

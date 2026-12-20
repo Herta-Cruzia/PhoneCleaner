@@ -17,7 +17,8 @@ class ReviewPage extends StatefulWidget {
     required this.items,
     this.hints = const {},
     this.groupOf = const {},
-    this.rememberKept = false,
+    this.persist = false,
+    this.carried = const [],
   });
   final String title;
   final List<CleanItem> items;
@@ -28,8 +29,13 @@ class ReviewPage extends StatefulWidget {
   /// Optional: item id to group number. Items of one group must be next to each other.
   final Map<String, int> groupOf;
 
-  /// Photos you swipe to keep go on the skip list so they are not shown again.
-  final bool rememberKept;
+  /// Save every decision on the device as you go, so you can stop and carry
+  /// on later. Swipe right saves Safe, swipe left saves Select, and the shield
+  /// button saves Essential.
+  final bool persist;
+
+  /// Items picked for deletion in an earlier session. They count in the summary.
+  final List<CleanItem> carried;
 
   @override
   State<ReviewPage> createState() => _ReviewPageState();
@@ -43,17 +49,26 @@ class _ReviewPageState extends State<ReviewPage> {
 
   bool get _done => _index >= widget.items.length;
   List<CleanItem> get _marked => [
+    ...widget.carried,
     for (var i = 0; i < _decisions.length; i++)
       if (_decisions[i]) widget.items[i],
   ];
 
-  void _decide(bool delete) => setState(() {
-    _decisions.add(delete);
-    _index++;
-  });
+  void _decide(bool delete, {Mark? as}) {
+    if (widget.persist) {
+      SkipList.instance.set([
+        widget.items[_index],
+      ], as ?? (delete ? Mark.selected : Mark.safe));
+    }
+    setState(() {
+      _decisions.add(delete);
+      _index++;
+    });
+  }
 
   void _undo() {
     if (_index == 0) return;
+    if (widget.persist) SkipList.instance.unmark([widget.items[_index - 1].id]);
     setState(() {
       _index--;
       _decisions.removeLast();
@@ -108,13 +123,6 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _finish() async {
     final marked = _marked;
-    if (widget.rememberKept) {
-      await SkipList.instance.add([
-        for (var i = 0; i < _decisions.length; i++)
-          if (!_decisions[i]) widget.items[i],
-      ]);
-      if (!mounted) return;
-    }
     final bytes = marked.fold<int>(0, (a, b) => a + b.size);
     final ok = await confirmDelete(
       context,
@@ -125,6 +133,7 @@ class _ReviewPageState extends State<ReviewPage> {
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     final res = await Cleaner.delete(marked);
+    if (widget.persist) await SkipList.instance.unmark(res.deletedIds);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -137,7 +146,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     Widget body;
-    if (widget.items.isEmpty) {
+    if (widget.items.isEmpty && widget.carried.isEmpty) {
       body = const MessageView(
         icon: Icons.check_circle_outline,
         title: 'Nothing to review',
@@ -163,7 +172,7 @@ class _ReviewPageState extends State<ReviewPage> {
             : '${marked.length} marked for deletion',
         body: marked.isEmpty
             ? 'You kept everything.'
-            : '${formatBytes(bytes)} to free. Nothing is deleted yet.',
+            : '${formatBytes(bytes)} to free. Nothing is deleted yet.${widget.carried.isNotEmpty ? ' Includes ${widget.carried.length} you picked in an earlier session.' : ''}',
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -195,7 +204,7 @@ class _ReviewPageState extends State<ReviewPage> {
                 background: _swipeBg(
                   cs.primaryContainer,
                   Icons.check,
-                  'Keep',
+                  widget.persist ? 'Safe' : 'Keep',
                   Alignment.centerLeft,
                 ),
                 secondaryBackground: _swipeBg(
@@ -274,9 +283,17 @@ class _ReviewPageState extends State<ReviewPage> {
                   child: FilledButton.icon(
                     onPressed: () => _decide(false),
                     icon: const Icon(Icons.check),
-                    label: const Text('Keep'),
+                    label: Text(widget.persist ? 'Safe' : 'Keep'),
                   ),
                 ),
+                if (widget.persist) ...[
+                  const SizedBox(width: 12),
+                  IconButton.outlined(
+                    onPressed: () => _decide(false, as: Mark.essential),
+                    icon: const Icon(Icons.shield_outlined),
+                    tooltip: 'Essential: never show again',
+                  ),
+                ],
               ],
             ),
           ),

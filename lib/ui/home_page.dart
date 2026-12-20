@@ -31,6 +31,7 @@ class _HomePageState extends State<HomePage> {
   StorageScanResult? _result;
   List<DuplicateGroup>? _dupes;
   bool _scanning = false;
+  int? _scannedMb;
   String _progress = '';
 
   @override
@@ -100,6 +101,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     setState(() {
       _result = res;
+      _scannedMb = widget.settings.largeFileMb;
       _scanning = false;
     });
     _refreshInfo();
@@ -155,8 +157,9 @@ class _HomePageState extends State<HomePage> {
         MaterialPageRoute(
           builder: (_) => ReviewPage(
             title: 'Screenshots',
-            items: SkipList.instance.hide(items),
-            rememberKept: true,
+            items: SkipList.instance.unreviewed(items),
+            carried: SkipList.instance.selectedOf(items),
+            persist: true,
           ),
         ),
       );
@@ -182,12 +185,15 @@ class _HomePageState extends State<HomePage> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => SettingsPage(settings: widget.settings),
-              ),
-            ),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SettingsPage(settings: widget.settings),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
           ),
         ],
       ),
@@ -195,6 +201,23 @@ class _HomePageState extends State<HomePage> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_info != null) _StorageCard(info: _info!),
+          if (r != null && _scannedMb != widget.settings.largeFileMb)
+            Card(
+              margin: const EdgeInsets.only(top: 12),
+              color: theme.colorScheme.tertiaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.refresh),
+                title: const Text('Size setting changed'),
+                subtitle: Text(
+                  'Large files now means over ${widget.settings.largeFileMb} MB. '
+                  'Scan again for junk and large files to update the list.',
+                ),
+                trailing: TextButton(
+                  onPressed: _scanning ? null : _scan,
+                  child: const Text('Scan'),
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _scanning ? null : _scan,

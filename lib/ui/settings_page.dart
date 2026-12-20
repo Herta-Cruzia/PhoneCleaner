@@ -35,7 +35,9 @@ class SettingsPage extends StatelessWidget {
             const _Header('Scanning'),
             ListTile(
               title: const Text('Large file size'),
-              subtitle: Text('Files over ${settings.largeFileMb} MB'),
+              subtitle: Text(
+                'Files over ${settings.largeFileMb} MB. Scan again after changing this.',
+              ),
             ),
             Slider(
               min: 20,
@@ -59,42 +61,31 @@ class SettingsPage extends StatelessWidget {
                 ((v / 30).round() * 30).clamp(30, 360),
               ),
             ),
-            const _Header('Kept items'),
+            const _Header('Your decisions'),
             ListenableBuilder(
               listenable: SkipList.instance,
-              builder: (context, _) => ListTile(
-                leading: const Icon(Icons.visibility_off_outlined),
-                title: const Text('Skip list'),
-                subtitle: const Text(
-                  'Things you chose to keep. They stay out of scan results.',
-                ),
-                trailing: Text(
-                  '${SkipList.instance.count} items · ${formatBytes(SkipList.instance.bytes)}',
-                ),
-                onTap: SkipList.instance.count == 0
-                    ? null
-                    : () async {
-                        final ok = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Clear skip list?'),
-                            content: const Text(
-                              'Those items can show up in scans again. Nothing is deleted.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Clear'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (ok == true) await SkipList.instance.clear();
-                      },
+              builder: (context, _) => Column(
+                children: [
+                  _MarkTile(
+                    icon: Icons.shield_outlined,
+                    title: 'Essential',
+                    subtitle: 'Never touched by any scan.',
+                    mark: Mark.essential,
+                  ),
+                  _MarkTile(
+                    icon: Icons.check_circle_outline,
+                    title: 'Safe',
+                    subtitle: 'Looked at, fine as it is. Hidden from lists.',
+                    mark: Mark.safe,
+                  ),
+                  _MarkTile(
+                    icon: Icons.check_box_outlined,
+                    title: 'Selected for deletion',
+                    subtitle:
+                        'Picked but not deleted. Carried over to next time.',
+                    mark: Mark.selected,
+                  ),
+                ],
               ),
             ),
             const _Header('Reminders'),
@@ -156,4 +147,53 @@ class _Header extends StatelessWidget {
           ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
+}
+
+class _MarkTile extends StatelessWidget {
+  const _MarkTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.mark,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Mark mark;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = SkipList.instance;
+    final n = list.countOf(mark);
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: Text('$n items · ${formatBytes(list.bytesOf(mark))}'),
+      onTap: n == 0
+          ? null
+          : () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text('Clear $title?'),
+                  content: const Text(
+                    'Those items can show up in scans again. Nothing is deleted.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Clear'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true) await list.clearMark(mark);
+            },
+    );
+  }
 }

@@ -1,9 +1,13 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:video_compress/video_compress.dart';
 
 import '../core/format.dart';
+import '../core/models.dart';
+import '../services/video_tools.dart';
 
 class AssetThumb extends StatefulWidget {
   const AssetThumb({
@@ -125,6 +129,96 @@ class MessageView extends StatelessWidget {
               ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A small preview for any item: photo, video frame, image file, or an icon.
+/// Videos get a play badge.
+class ItemThumb extends StatefulWidget {
+  const ItemThumb({
+    super.key,
+    required this.item,
+    required this.isVideo,
+    this.size = 56,
+  });
+  final CleanItem item;
+  final bool isVideo;
+  final double size;
+
+  @override
+  State<ItemThumb> createState() => _ItemThumbState();
+}
+
+class _ItemThumbState extends State<ItemThumb> {
+  Future<Uint8List?>? _frame;
+
+  @override
+  void initState() {
+    super.initState();
+    final it = widget.item;
+    if (widget.isVideo && it.assetId == null && it.path != null) {
+      _frame = VideoCompress.getByteThumbnail(it.path!, quality: 40);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.item;
+    final cs = Theme.of(context).colorScheme;
+    final px = (widget.size * 3).round();
+    Widget child;
+    if (it.assetId != null) {
+      child = AssetThumb(assetId: it.assetId!, size: widget.size, px: px);
+    } else if (_frame != null) {
+      child = FutureBuilder<Uint8List?>(
+        future: _frame,
+        builder: (context, snap) => snap.data == null
+            ? ColoredBox(color: cs.surfaceContainerHighest)
+            : Image.memory(
+                snap.data!,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+      );
+    } else if (it.path != null && isImagePath(it.path!)) {
+      child = Image.file(
+        File(it.path!),
+        fit: BoxFit.cover,
+        cacheWidth: px,
+        errorBuilder: (_, _, _) =>
+            ColoredBox(color: cs.surfaceContainerHighest),
+      );
+    } else {
+      child = ColoredBox(
+        color: cs.surfaceContainerHighest,
+        child: Icon(
+          widget.isVideo
+              ? Icons.movie_outlined
+              : Icons.insert_drive_file_outlined,
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            if (widget.isVideo)
+              const Center(
+                child: Icon(
+                  Icons.play_circle_fill,
+                  color: Colors.white70,
+                  size: 24,
+                ),
+              ),
           ],
         ),
       ),

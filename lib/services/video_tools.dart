@@ -29,6 +29,19 @@ bool isCompressibleVideoPath(String path) {
   return i > 0 && videoExtensions.contains(path.substring(i).toLowerCase());
 }
 
+bool isImagePath(String p) {
+  final l = p.toLowerCase();
+  return const [
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.gif',
+    '.bmp',
+    '.heic',
+  ].any(l.endsWith);
+}
+
 /// Space saved as a share between 0 and 1. Never negative.
 double savedFraction(int before, int after) {
   if (before <= 0 || after >= before) return 0;

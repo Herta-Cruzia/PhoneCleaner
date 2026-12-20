@@ -67,7 +67,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
           _index = i;
           _zoomed = false;
         }),
-        itemBuilder: (context, i) => _ZoomablePhoto(
+        itemBuilder: (context, i) => ZoomablePhoto(
           key: ValueKey(widget.items[i].id),
           assetId: widget.items[i].assetId!,
           onZoomChanged: (z) {
@@ -118,8 +118,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   }
 }
 
-class _ZoomablePhoto extends StatefulWidget {
-  const _ZoomablePhoto({
+class ZoomablePhoto extends StatefulWidget {
+  const ZoomablePhoto({
     super.key,
     required this.assetId,
     required this.onZoomChanged,
@@ -128,10 +128,10 @@ class _ZoomablePhoto extends StatefulWidget {
   final void Function(bool zoomed) onZoomChanged;
 
   @override
-  State<_ZoomablePhoto> createState() => _ZoomablePhotoState();
+  State<ZoomablePhoto> createState() => _ZoomablePhotoState();
 }
 
-class _ZoomablePhotoState extends State<_ZoomablePhoto>
+class _ZoomablePhotoState extends State<ZoomablePhoto>
     with SingleTickerProviderStateMixin {
   final _controller = TransformationController();
   late final Future<Uint8List?> _data = _load();
